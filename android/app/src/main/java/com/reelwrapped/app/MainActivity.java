@@ -19,6 +19,7 @@ import android.util.Base64;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
@@ -72,6 +73,8 @@ public class MainActivity extends Activity {
     private static final long POLL_INTERVAL_MS = 400L;
 
     private WebView mainWebView;
+    private Button updateBubble;
+    private String pendingUpdateUrl = "";
     private ValueCallback<Uri[]> filePathCallback;
     private Dialog loginDialog;
     private LoginSession activeLoginSession;
@@ -85,7 +88,23 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         mainWebView = new WebView(this);
-        setContentView(mainWebView);
+
+        // Keep a small update bubble above the web content.
+        FrameLayout root = new FrameLayout(this);
+        root.addView(mainWebView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        updateBubble = new Button(this);
+        updateBubble.setText("Update available");
+        updateBubble.setAllCaps(false);
+        updateBubble.setVisibility(View.GONE);
+        FrameLayout.LayoutParams bubbleParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bubbleParams.gravity = Gravity.BOTTOM | Gravity.END;
+        bubbleParams.setMargins(0, 0, 24, 96);
+        updateBubble.setLayoutParams(bubbleParams);
+        updateBubble.setOnClickListener(v -> openUrl(pendingUpdateUrl));
+        root.addView(updateBubble);
+        setContentView(root);
 
         WebSettings settings = mainWebView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -178,6 +197,50 @@ public class MainActivity extends Activity {
         });
 
         mainWebView.loadUrl(APP_ORIGIN + "/index.html");
+        checkForAppUpdate();
+    }
+
+    // Single editable update source: update.json in the GitHub repo.
+    private void checkForAppUpdate() {
+        new Thread(() -> {
+            try {
+                HttpURLConnection conn = (HttpURLConnection) new URL(
+                        "https://raw.githubusercontent.com/prashanth-karanam/app-updates/main/reel-wrapped.json")
+                        .openConnection();
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(10000);
+                conn.setRequestProperty("User-Agent", "ReelWrapped");
+                String body = readStreamUtf8(conn.getInputStream());
+                JSONObject json = new JSONObject(body);
+                int remoteCode = json.optInt("versionCode", 0);
+                String apkUrl = json.optString("apkUrl", "");
+                String versionName = json.optString("versionName", "");
+                String message = json.optString("message", "Please update to the new version.");
+                int localCode = getPackageManager()
+                        .getPackageInfo(getPackageName(), 0).versionCode;
+                if (remoteCode <= localCode || apkUrl.isEmpty()) return;
+                pendingUpdateUrl = apkUrl;
+                runOnUiThread(() -> {
+                    if (isFinishing()) return;
+                    updateBubble.setVisibility(View.VISIBLE);
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Update available")
+                            .setMessage(message + "\n\nNew version: " + versionName)
+                            .setPositiveButton("Update", (d, w) -> openUrl(apkUrl))
+                            .setNegativeButton("Later", null)
+                            .show();
+                });
+            } catch (Exception ignored) {
+            }
+        }).start();
+    }
+
+    private void openUrl(String url) {
+        if (url == null || url.isEmpty()) return;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
