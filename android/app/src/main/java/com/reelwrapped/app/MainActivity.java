@@ -205,7 +205,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 HttpURLConnection conn = (HttpURLConnection) new URL(
-                        "https://raw.githubusercontent.com/prashanth-karanam/app-updates/main/reel-wrapped.json")
+                        "https://raw.githubusercontent.com/LoKL360/app-updates/main/reel-wrapped.json")
                         .openConnection();
                 conn.setConnectTimeout(10000);
                 conn.setReadTimeout(10000);
