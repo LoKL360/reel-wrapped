@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>InstaOne — Reels inbox insights</title>
+  <meta name="description" content="InstaOne ranks your Instagram DM Reel shares on your own phone. Android app v2.7 and a free static web app." />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <style>
+    :root { --rose: #e11d48; --orange: #f97316; --ink: #0f172a; --muted: #475569; --line: #fecdd3; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: linear-gradient(180deg, #fff1f2 0%, #ffffff 340px); line-height: 1.55; }
+    main { max-width: 760px; margin: 0 auto; padding: 28px 20px 48px; }
+    header { display: flex; align-items: center; gap: 10px; margin-bottom: 36px; }
+    .logo { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, var(--rose), var(--orange)); display: grid; place-items: center; color: #fff; font-weight: 800; }
+    header strong { font-size: 18px; letter-spacing: -0.01em; }
+    .ver { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--rose); background: #fff1f2; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+    h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 12px; }
+    .lead { font-size: 18px; color: var(--muted); margin: 0 0 26px; max-width: 600px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    a.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; font-weight: 700; font-size: 15px; border-radius: 12px; padding: 12px 18px; transition: transform .12s ease, background .12s ease; }
+    a.btn:active { transform: scale(.98); }
+    .primary { color: #fff; background: linear-gradient(135deg, var(--rose), var(--orange)); box-shadow: 0 8px 20px rgba(225, 29, 72, .22); }
+    .ghost { color: var(--ink); background: #fff; border: 1px solid #e2e8f0; }
+    .ghost:hover { background: #f8fafc; }
+    .small { font-size: 13px; color: var(--muted); margin: 0 0 30px; }
+    .grid { display: grid; gap: 14px; margin-bottom: 18px; }
+    @media (min-width: 640px) { .grid.two { grid-template-columns: 1fr 1fr; } }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 18px 20px; }
+    .card h2 { font-size: 16px; margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); }
+    .card a { color: var(--rose); font-weight: 600; text-decoration: none; }
+    .card a:hover { text-decoration: underline; }
+    .privacy { background: #f0fdf4; border-color: #bbf7d0; }
+    .privacy h2 { color: #166534; }
+    .privacy p { color: #166534; }
+    footer { margin-top: 34px; padding-top: 18px; border-top: 1px solid #e2e8f0; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px 16px; }
+    footer a { color: var(--muted); text-decoration: underline; }
+    ul { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: #166534; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="logo" aria-hidden="true">I</span>
+      <strong>InstaOne</strong>
+      <span class="ver">v2.7</span>
+    </header>
+
+    <h1>Your Reels inbox, wrapped.</h1>
+    <p class="lead">InstaOne ranks every Instagram chat by shared Reels, fastest reaction, busiest reel hour, top emoji and total liked Reels. Everything is read on your own phone.</p>
+
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/LoKL360/reel-wrapped/releases/download/v2.7/reel-wrapped.apk">Download APK v2.7 (4.7 MB)</a>
+      <a class="btn ghost" href="https://prashanth-karanam.github.io/instaone-web/">Open web app (no login)</a>
+    </div>
+    <p class="small">On v2.6 or older? Install v2.7 over it. It uses the same signing key, so your vault stays, and the app shows an update popup.</p>
+
+    <div class="grid two">
+      <section class="card">
+        <h2>Android app</h2>
+        <p>Optional Instagram sign-in inside the app, live Reel scan, and export ZIP import. <a href="https://github.com/LoKL360/reel-wrapped/releases">All releases</a></p>
+      </section>
+      <section class="card">
+        <h2>Static web app</h2>
+        <p>Export your Instagram ZIP, drop it in, and get the dashboard. No login, no account, no server. <a href="https://prashanth-karanam.github.io/instaone-web/">Open InstaOne</a></p>
+      </section>
+    </div>
+
+    <section class="card privacy">
+      <h2>Your data does not leave your phone</h2>
+      <p>Chats, likes and reactions stay on your device. There is no backend and no third-party server. GitHub is used only for app releases and the update check.</p>
+      <ul>
+        <li>No encryption is needed, because nothing is shared.</li>
+        <li>Login is only in the Android app. The static site reads export ZIPs on your device.</li>
+        <li>Wait 1–2 minutes on large ZIP files for the most accurate result.</li>
+      </ul>
+    </section>
+
+    <footer>
+      <a href="https://github.com/LoKL360/reel-wrapped">GitHub source</a>
+      <a href="https://github.com/prashanth-karanam">GitHub: prashanth-karanam</a>
+      <a href="https://discord.gg/ZtuZnmYm">Join our Discord</a>
+      <a href="https://prashanth-karanam.github.io/instaone-web/">Static site</a>
+      <a href="https://github.com/prashanth-karanam/instagram-reel-counter">CLI version</a>
+    </footer>
+  </main>
+</body>
+</html>
