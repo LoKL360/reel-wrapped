@@ -49,7 +49,7 @@ export function StoryExporterView({
     try {
       const blob = await renderStoryCardPng(selectedFriend, theme);
       if (!blob) return;
-      const filename = `reel-wrapped-${selectedFriend.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${theme}.png`;
+      const filename = `instaone-${selectedFriend.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${theme}.png`;
 
       if (isAndroidApp()) {
         const dataUrl = await new Promise<string>((resolve) => {
@@ -96,7 +96,7 @@ export function StoryExporterView({
 
   const handleCopySummary = async () => {
     const summary = [
-      `Reel Wrapped · ${selectedFriend.name} (${selectedFriend.handle})`,
+      `InstaOne · ${selectedFriend.name} (${selectedFriend.handle})`,
       `Total Reels: ${formatNum(selectedFriend.totalReels)} (Them ${selectedFriend.friendRatio}% / You ${selectedFriend.youRatio}%)`,
       `Peak Streak: ${selectedFriend.bestStreak} days · Night Score: ${selectedFriend.nightScore}%`,
       `Top Creator: ${topCreator}`,
@@ -262,7 +262,7 @@ export function StoryExporterView({
                   <span>{formatNum(selectedFriend.totalReels)}</span>
                 </div>
                 <div className="text-xs tracking-widest text-slate-700 pt-1">||| || |||| ||| ||</div>
-                <div className="text-[10px] text-slate-500">Reel Wrapped · Local Archive</div>
+                <div className="text-[10px] text-slate-500">InstaOne · Local Archive</div>
               </div>
             </>
           ) : theme === 'facts' ? (

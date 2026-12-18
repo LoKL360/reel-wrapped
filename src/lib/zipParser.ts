@@ -1,14 +1,30 @@
 import { strFromU8, unzip, type Unzipped } from 'fflate';
 import type { RawInstagramExportFile } from './instagramParser';
+import { parseInstagramHtmlExport } from './htmlExportParser';
 
-/**
- * Extracts and parses all relevant JSON files from an Instagram export ZIP archive.
- * Supports standard Meta exports (`your_instagram_activity/messages/inbox/* /message_*.json`)
- * as well as direct JSON zip archives.
- */
-export async function extractInstagramJsonFromZip(
+/** True for chat HTML pages and JSON files inside an Instagram export ZIP. */
+export function isNeededExportFile(name: string): boolean {
+  const lower = String(name || '').toLowerCase().replace(/\\/g, '/');
+  if (!lower || lower.endsWith('/') || lower.includes('__macosx')) return false;
+  if (lower.endsWith('.json')) return true;
+  return (
+    lower.endsWith('.html') &&
+    lower.includes('/messages/inbox/') &&
+    /\/message[^/]*\.html$/.test(lower)
+  );
+}
+
+function describeZipError(message: string): string {
+  if (/invalid zip|unexpected eof|corrupt|invalid|truncated/i.test(message)) {
+    return 'This ZIP could not be read. It may be incomplete or damaged. Download the export from Instagram again and pick the ZIP file itself (not a file inside an unzipped folder or part of a split archive).';
+  }
+  return `Failed to read ZIP archive: ${message}`;
+}
+
+/** Opens an Instagram export ZIP once and returns only the files the app reads. */
+export async function unzipArchive(
   zipFileOrBuffer: File | Blob | ArrayBuffer | Uint8Array
-): Promise<RawInstagramExportFile[]> {
+): Promise<Unzipped> {
   let uint8: Uint8Array;
 
   if (zipFileOrBuffer instanceof Uint8Array) {
@@ -20,35 +36,77 @@ export async function extractInstagramJsonFromZip(
     uint8 = new Uint8Array(arrayBuf);
   }
 
-  const unzipped = await new Promise<Unzipped>((resolve, reject) => {
-    unzip(uint8, (err, data) => {
-      if (err) {
-        reject(new Error(`Failed to read ZIP archive: ${err.message}`));
-      } else {
-        resolve(data);
-      }
+  if (uint8.length === 0) {
+    throw new Error('This file is empty. Choose the export .zip file that Instagram gave you.');
+  }
+
+  // ZIP files start with "PK". HTML error pages and renamed files do not.
+  const looksLikeZip = uint8.length >= 4 && uint8[0] === 0x50 && uint8[1] === 0x4b;
+  if (!looksLikeZip) {
+    const head = strFromU8(uint8.subarray(0, 64)).trimStart().toLowerCase();
+    if (head.startsWith('<')) {
+      throw new Error(
+        'This file is a web page, not a ZIP archive. Open the export link from Instagram again and download the .zip file.'
+      );
+    }
+    throw new Error(
+      'This file is not a ZIP archive. Choose the Instagram export .zip file itself. Do not rename it or unzip it first.'
+    );
+  }
+
+  return new Promise<Unzipped>((resolve, reject) => {
+    unzip(uint8, { filter: (file) => isNeededExportFile(file.name) }, (err, data) => {
+      if (err) reject(new Error(describeZipError(err.message || String(err))));
+      else resolve(data);
     });
   });
+}
 
+/**
+ * Extracts and parses all chat threads from an Instagram export ZIP archive.
+ * Supports the modern HTML chat pages (`message_*.html`), older JSON exports
+ * (`message_*.json`) and prebuilt Reel Wrapped vault JSON arrays.
+ */
+export async function extractInstagramJsonFromUnzipped(
+  unzipped: Unzipped
+): Promise<RawInstagramExportFile[]> {
   const parsedFiles: RawInstagramExportFile[] = [];
 
   for (const [relativePath, fileBytes] of Object.entries(unzipped)) {
     const lowerPath = relativePath.toLowerCase();
 
-    // Skip directories, mac metadata, and non-JSON files
+    const isJson = lowerPath.endsWith('.json');
+    // Newer Instagram exports ship chat pages as message_1.html under inbox/.
+    const isMessageHtml =
+      lowerPath.endsWith('.html') &&
+      lowerPath.includes('/messages/inbox/') &&
+      /\/message[^/]*\.html$/i.test(lowerPath);
+
+    // Skip directories, mac metadata, and unrelated files
     if (
       lowerPath.endsWith('/') ||
       lowerPath.includes('__macosx') ||
-      !lowerPath.endsWith('.json')
+      (!isJson && !isMessageHtml)
     ) {
       continue;
     }
 
     try {
+      if (isMessageHtml) {
+        const html = strFromU8(fileBytes);
+        const thread = parseInstagramHtmlExport(html, relativePath);
+        if (thread) {
+          const htmlParts = relativePath.split(/[/\\]/);
+          const fileName = htmlParts.slice(-2).join('/');
+          parsedFiles.push({ fileName: fileName || relativePath, data: thread });
+        }
+        continue;
+      }
+
       const text = strFromU8(fileBytes);
       const json = JSON.parse(text);
 
-      // Check if it's an Instagram thread (contains messages array) or prebuilt Reel Wrapped vault array
+      // Check if it's an Instagram thread (contains messages array) or prebuilt vault array
       const isIgThread =
         json && typeof json === 'object' && Array.isArray((json as { messages?: unknown }).messages);
       const isVaultArray = Array.isArray(json) && json.some((item) => item?.totalReels !== undefined);
@@ -65,4 +123,11 @@ export async function extractInstagramJsonFromZip(
   }
 
   return parsedFiles;
+}
+
+export async function extractInstagramJsonFromZip(
+  zipFileOrBuffer: File | Blob | ArrayBuffer | Uint8Array
+): Promise<RawInstagramExportFile[]> {
+  const unzipped = await unzipArchive(zipFileOrBuffer);
+  return extractInstagramJsonFromUnzipped(unzipped);
 }

@@ -9,6 +9,38 @@ export interface EmojiStat {
   count: number;
 }
 
+export interface ReelReactionHighlight {
+  seconds: number;
+  /** 60 for HTML exports (minute labels), 1 for JSON exports (millisecond stamps). */
+  granularitySeconds?: number;
+  emoji: string;
+  actor: string;
+  friendName: string;
+  reelUrl?: string;
+}
+
+export interface ReelReplyHighlight {
+  seconds: number;
+  granularitySeconds?: number;
+  actor: string;
+  friendName: string;
+}
+
+/** Whole-export highlights computed once from every chat in the ZIP. */
+export interface ExportHighlights {
+  /** Emoji reaction totals across all chats, highest first (capped list). */
+  emojiStats: EmojiStat[];
+  totalReactions: number;
+  fastestReelReaction: ReelReactionHighlight | null;
+  fastestReelReply: ReelReplyHighlight | null;
+  busiestReelHour: { hour: number; count: number } | null;
+  busiestReelDate: { date: string; count: number } | null;
+  topSendHour: { hour: number; count: number } | null;
+  topSendDate: { date: string; count: number } | null;
+  totalReels: number;
+  reelsSent: number;
+}
+
 export interface HashtagStat {
   tag: string;
   count: number;
@@ -79,6 +111,10 @@ export interface FriendDossier {
   topGenre: string;
   responseReflex: string | null;
   responseMedianSeconds: number | null;
+  /** Fastest reply message after a shared Reel in this chat, in seconds. */
+  fastestReelReplySeconds?: number | null;
+  /** Fastest emoji reaction on one of your Reels in this chat, in seconds. */
+  fastestReelReactionSeconds?: number | null;
   seenStatus: string;
   unseenCount: number;
   hourlyHistogram: number[];
@@ -124,6 +160,8 @@ export interface FeedPost {
 export interface FeedScanRecord {
   posts: FeedPost[];
   scrolls: number;
+  /** How many reels the user asked to check for this scan. */
+  requestedCount?: number;
   scannedAt: number;
   /** Wall-clock time the native scanner took, when it reported one. */
   tookMs?: number;
@@ -176,6 +214,8 @@ export interface AccountVault {
   feedScan?: FeedScanRecord | null;
   /** Last comment-likes check on the viewer's own recent posts. */
   commentCheck?: CommentCheckRecord | null;
+  /** Whole-export highlights from an imported export ZIP. */
+  highlights?: ExportHighlights;
   friends: FriendDossier[];
 }
 

@@ -4,20 +4,19 @@ import {
   BarChart3,
   Database,
   Eye,
-  Film,
   HelpCircle,
   Image as ImageIcon,
   LogIn,
+  RefreshCw,
   Rss,
   Trophy,
   Upload,
 } from 'lucide-react';
 import type { AccountVault, AiDossierAnalysis, FilterType, FriendDossier, SortField } from './types/reel';
-import { DEMO_FRIENDS } from './lib/demoData';
 import { filterAndSortFriends } from './lib/filter';
 import { parseInstagramExportFiles } from './lib/instagramParser';
 import { extractInstagramJsonFromZip } from './lib/zipParser';
-import { aggregateGlobalStats, computeNightScore, computeRatio } from './lib/telemetry';
+import { aggregateGlobalStats, buildHighlightsFallback, computeNightScore, computeRatio } from './lib/telemetry';
 import {
   deleteAccountVault,
   getActiveAccountKey,
@@ -39,6 +38,12 @@ import { AccountsModal } from './components/AccountsModal';
 import { OnboardingTutorial } from './components/OnboardingTutorial';
 import { FeedCheckView } from './components/FeedCheckView';
 import { Avatar } from './components/Avatar';
+import { Logo } from './components/Logo';
+import { DiscordLink } from './components/DiscordLink';
+import { UpdateNotice } from './components/UpdateNotice';
+import { SiteFooter } from './components/SiteFooter';
+import { checkForUpdate, type UpdateInfo } from './lib/update';
+import { APP_NAME, APP_VERSION_NAME } from './version';
 import { androidScanFeed, isFeedScanAvailable } from './lib/feedScan';
 import { androidScanComments, isCommentCheckAvailable } from './lib/commentScan';
 import { scoreFeed } from './lib/feedScoring';
@@ -155,6 +160,10 @@ export default function App() {
   const [sessionIssue, setSessionIssue] = useState<string | null>(null);
   const [accountsStartInLogin, setAccountsStartInLogin] = useState(false);
   const [spectatorState, setSpectatorState] = useState<{ friend: FriendDossier; index: number } | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<string | null>(null);
 
   const globalFileInputRef = useRef<HTMLInputElement | null>(null);
   const scanRunRef = useRef(false);
@@ -165,6 +174,40 @@ export default function App() {
   const showToast = (msg: string) => {
     setToastMessage(msg);
   };
+
+  /** Checks the editable GitHub update file. Shows the popup when a newer build exists. */
+  const runUpdateCheck = async (manual = false) => {
+    if (manual) {
+      setIsCheckingUpdate(true);
+      setUpdateStatus(null);
+    }
+    try {
+      const info = await checkForUpdate();
+      if (info) {
+        setUpdateInfo(info);
+        setUpdateDismissed(false);
+      } else if (manual) {
+        setUpdateStatus(`You are on the latest version (v${APP_VERSION_NAME}).`);
+      }
+    } finally {
+      if (manual) setIsCheckingUpdate(false);
+    }
+  };
+
+  // Update check: once at launch, again every 5 minutes, and when the app returns to the front.
+  useEffect(() => {
+    const first = setTimeout(() => void runUpdateCheck(false), 1200);
+    const timer = setInterval(() => void runUpdateCheck(false), 5 * 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void runUpdateCheck(false);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -236,6 +279,12 @@ export default function App() {
 
   const globalStats = useMemo(() => aggregateGlobalStats(friends), [friends]);
 
+  // Export ZIP imports carry highlights; live sessions and old vaults use the fallback.
+  const highlights = useMemo(
+    () => activeVault?.highlights ?? buildHighlightsFallback(friends),
+    [activeVault, friends]
+  );
+
   const persistAndActivateVault = async (vault: AccountVault) => {
     await saveAccountVault(vault);
     const updatedList = await listSavedVaults();
@@ -247,42 +296,27 @@ export default function App() {
     setActiveFilter('all');
   };
 
-  const handleLoadDemo = async () => {
-    setErrorMessage(null);
-    const demoVault: AccountVault = {
-      accountKey: 'demo_syndicate',
-      username: 'Demo Syndicate',
-      source: 'demo',
-      updatedAt: Date.now(),
-      detectedViewerName: 'You',
-      friends: DEMO_FRIENDS,
-    };
-    await persistAndActivateVault(demoVault);
-    showToast('Loaded Demo Syndicate (6 threads saved locally)');
-  };
-
-  const handleImportJsonFiles = async (fileList: FileList, viewerName: string) => {
+  const handleImportZipFile = async (fileList: FileList) => {
     setIsBusy(true);
     setErrorMessage(null);
     try {
-      const parsedInputs: Array<{ fileName: string; data: unknown }> = [];
-      for (const file of Array.from(fileList)) {
-        if (file.name.toLowerCase().endsWith('.zip')) {
-          const zipFiles = await extractInstagramJsonFromZip(file);
-          parsedInputs.push(...zipFiles);
-        } else {
-          const text = await file.text();
-          const data = JSON.parse(text);
-          parsedInputs.push({ fileName: file.name, data });
-        }
-      }
-      if (parsedInputs.length === 0) {
-        setErrorMessage('No valid Instagram DM JSON or ZIP files were found in the selected file(s).');
+      const picked = Array.from(fileList);
+      // Android file pickers sometimes hide the .zip extension; accept a single file too.
+      const zipFile =
+        picked.find((file) => file.name.toLowerCase().endsWith('.zip')) ||
+        (picked.length === 1 ? picked[0] : undefined);
+      if (!zipFile) {
+        setErrorMessage('Please choose the Instagram export .zip file.');
         return;
       }
-      const result = parseInstagramExportFiles(parsedInputs, { viewerName });
+      const parsedInputs = await extractInstagramJsonFromZip(zipFile);
+      if (parsedInputs.length === 0) {
+        setErrorMessage('No Instagram message files were found inside this ZIP. Make sure it is the export ZIP from Instagram (it contains your_instagram_activity/messages/inbox).');
+        return;
+      }
+      const result = parseInstagramExportFiles(parsedInputs, {});
       if (result.friends.length === 0) {
-        setErrorMessage('No Reel shares were found in the selected file(s).');
+        setErrorMessage('The ZIP was read, but no shared Reels were found in your conversations.');
         return;
       }
 
@@ -293,6 +327,7 @@ export default function App() {
         source: 'json_import',
         updatedAt: Date.now(),
         detectedViewerName: result.detectedViewerName,
+        highlights: result.highlights,
         friends: result.friends,
       };
       await persistAndActivateVault(vault);
@@ -300,7 +335,7 @@ export default function App() {
         `Imported ${result.friends.length} thread${result.friends.length === 1 ? '' : 's'} from ${result.filesProcessed} file${result.filesProcessed === 1 ? '' : 's'}`
       );
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Could not parse the selected files.');
+      setErrorMessage(err?.message || 'Could not read this ZIP. Make sure it is the full Instagram export ZIP.');
     } finally {
       setIsBusy(false);
     }
@@ -320,62 +355,6 @@ export default function App() {
     setActiveVault(updatedVault);
     const updatedList = await listSavedVaults();
     setVaults(updatedList);
-  };
-
-  const handleConnectSession = async (sessionCookie: string) => {
-    setIsBusy(true);
-    setErrorMessage(null);
-    try {
-      let username = 'instagram_user';
-      let friendsList: FriendDossier[] = [];
-      let normalizedCookie = sessionCookie;
-
-      if (isAndroidApp()) {
-        const result = await androidScanSession(sessionCookie, 3);
-        if (!result.ok) {
-          setErrorMessage(result.message);
-          return;
-        }
-        username = result.username;
-        friendsList = result.friends;
-        normalizedCookie = result.sessionCookie;
-      } else {
-        const res = await fetch('/api/ig/scan-session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionCookie, pages: 3 }),
-        });
-        const data = await res.json();
-        if (!res.ok || data.status !== 'ok') {
-          setErrorMessage(data.message || 'Instagram rejected the session cookie.');
-          return;
-        }
-        friendsList = Array.isArray(data.friends) ? data.friends : [];
-        username = String(data.username || 'instagram_user');
-      }
-
-      if (friendsList.length === 0) {
-        // A valid session can legitimately have no reel threads yet; connect anyway
-        // instead of dead-ending the login flow.
-        showToast('Connected, but no DM reel threads were found in this inbox.');
-      }
-      const accountKey = `live_${username.toLowerCase().replace(/[^a-z0-9_]/g, '')}`;
-      saveSessionCookieForAccount(accountKey, normalizedCookie);
-      const vault: AccountVault = {
-        accountKey,
-        username: `@${username}`,
-        source: 'live_session',
-        updatedAt: Date.now(),
-        detectedViewerName: username,
-        friends: friendsList,
-      };
-      await persistAndActivateVault(vault);
-      showToast(`Connected @${username} (${friendsList.length} threads scanned)`);
-    } catch (err: any) {
-      setErrorMessage(err?.message || 'Could not reach the local server proxy.');
-    } finally {
-      setIsBusy(false);
-    }
   };
 
   /**
@@ -873,13 +852,13 @@ export default function App() {
   };
 
   /** Opens the native feed reader, scores what it saw, and saves the result. */
-  const handleScanFeed = async () => {
+  const handleScanFeed = async (targetCount: number) => {
     if (!activeVault || isScanningFeed || isTutorialOpen) return;
     const cookie = resolveActiveCookie(activeVault.accountKey);
     setFeedError(null);
     setIsScanningFeed(true);
     try {
-      const res = await androidScanFeed(cookie);
+      const res = await androidScanFeed(cookie, 60_000 + targetCount * 1_200, targetCount);
       if (!res.ok) {
         if (res.loginRequired) {
           setSessionIssue(`${res.message} Sign in again and the feed check will work.`);
@@ -902,6 +881,7 @@ export default function App() {
         feedScan: {
           posts: res.posts,
           scrolls: res.scrolls,
+          requestedCount: targetCount,
           tookMs: res.tookMs || undefined,
           scannedAt: Date.now(),
           score,
@@ -1036,11 +1016,9 @@ export default function App() {
             onClick={() => setActiveTab('leaderboard')}
             className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span className="w-8 h-8 rounded-xl brand-gradient text-white flex items-center justify-center shrink-0">
-              <Film className="w-4 h-4" />
-            </span>
+            <Logo className="w-8 h-8 shrink-0" />
             <span className="text-base font-display font-extrabold tracking-tight text-slate-900">
-              Reel Wrapped
+              {APP_NAME}
             </span>
           </button>
 
@@ -1067,6 +1045,8 @@ export default function App() {
           )}
 
           <div className="flex items-center gap-2 shrink-0">
+            <DiscordLink />
+
             <button
               type="button"
               onClick={() => {
@@ -1074,8 +1054,8 @@ export default function App() {
                 setActiveTab('leaderboard');
                 setIsTutorialOpen(true);
               }}
-              aria-label="How to use Reel Wrapped"
-              className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-900 cursor-pointer"
+              aria-label={`How to use ${APP_NAME}`}
+              className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-900 transition-all active:scale-95 cursor-pointer"
             >
               <HelpCircle className="w-4 h-4" />
             </button>
@@ -1114,9 +1094,7 @@ export default function App() {
           </div>
         ) : !activeVault ? (
           <WelcomeView
-            onLoadDemo={handleLoadDemo}
-            onImportJsonFiles={handleImportJsonFiles}
-            onConnectSession={handleConnectSession}
+            onImportZipFile={handleImportZipFile}
             onInstagramLoginSuccess={handleInstagramLoginSuccess}
             isBusy={isBusy}
             errorMessage={errorMessage}
@@ -1157,21 +1135,36 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => globalFileInputRef.current?.click()}
-                  className="w-full py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>Import JSON or ZIP</span>
                 </button>
+                <DiscordLink variant="pill" className="w-full" />
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <span className="text-[11px] font-mono text-slate-400">v{APP_VERSION_NAME}</span>
+                  <button
+                    type="button"
+                    disabled={isCheckingUpdate}
+                    onClick={() => void runUpdateCheck(true)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer transition-all active:scale-[0.98]"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+                    <span>{isCheckingUpdate ? 'Checking...' : 'Check for updates'}</span>
+                  </button>
+                </div>
+                {updateStatus && <p className="text-[11px] text-slate-500 leading-snug">{updateStatus}</p>}
               </div>
             </aside>
 
             {/* Primary Content Viewport */}
-            <div className="md:col-span-9 lg:col-span-9 min-w-0">
+            <div key={activeTab} className="anim-view md:col-span-9 lg:col-span-9 min-w-0">
               {activeTab === 'leaderboard' && (
                 <LeaderboardView
                   allFriends={friends}
                   filteredFriends={filteredFriends}
                   globalStats={globalStats}
+                  highlights={highlights}
                   searchQuery={searchQuery}
                   onSearchChange={setSearchQuery}
                   activeFilter={activeFilter}
@@ -1245,6 +1238,7 @@ export default function App() {
             </div>
           </div>
         )}
+        <SiteFooter />
       </main>
 
       {/* Mobile Bottom Nav (compact <= 15% height) */}
@@ -1281,13 +1275,12 @@ export default function App() {
       <input
         ref={globalFileInputRef}
         type="file"
-        accept=".json,application/json,.zip,application/zip"
-        multiple
-        aria-label="Import additional Instagram JSON or ZIP files"
+        accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream"
+        aria-label="Import an Instagram export ZIP file"
         onChange={async (e) => {
           const files = e.target.files;
           if (files && files.length > 0) {
-            await handleImportJsonFiles(files, '');
+            await handleImportZipFile(files);
             e.target.value = '';
           }
         }}
@@ -1320,6 +1313,10 @@ export default function App() {
         onTriggerImport={() => globalFileInputRef.current?.click()}
         onInstagramLoginSuccess={handleInstagramLoginSuccess}
         startInLogin={accountsStartInLogin}
+        appVersion={APP_VERSION_NAME}
+        isCheckingUpdate={isCheckingUpdate}
+        updateStatus={updateStatus}
+        onCheckUpdate={() => void runUpdateCheck(true)}
         onClose={() => {
           setIsAccountsOpen(false);
           setAccountsStartInLogin(false);
@@ -1375,13 +1372,20 @@ export default function App() {
         </div>
       )}
 
+      <UpdateNotice
+        info={updateInfo}
+        dismissed={updateDismissed}
+        onDismiss={() => setUpdateDismissed(true)}
+        onOpenBubble={() => setUpdateDismissed(false)}
+      />
+
       <OnboardingTutorial isOpen={isTutorialOpen} onFinish={finishTutorial} />
 
       {/* Toast Notification */}
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg"
+          className="anim-toast fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg"
         >
           {toastMessage}
         </div>

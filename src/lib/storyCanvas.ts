@@ -132,7 +132,7 @@ export async function renderStoryCardPng(friend: FriendDossier, theme: StoryThem
     ctx.fillText('||| || |||| ||| || |||| |||', 540, 1620);
     ctx.font = '600 26px "JetBrains Mono", monospace';
     ctx.fillStyle = '#64748B';
-    ctx.fillText('Reel Wrapped · Local Export', 540, 1695);
+    ctx.fillText('InstaOne · Local Export', 540, 1695);
     return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 1));
   }
 
@@ -327,7 +327,7 @@ export async function renderStoryCardPng(friend: FriendDossier, theme: StoryThem
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(255,255,255,0.68)';
   ctx.font = '600 28px "JetBrains Mono", monospace';
-  ctx.fillText('100% On-Device DM Telemetry · Reel Wrapped', 540, 1750);
+  ctx.fillText('100% On-Device DM Telemetry · InstaOne', 540, 1750);
 
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 1));
 }

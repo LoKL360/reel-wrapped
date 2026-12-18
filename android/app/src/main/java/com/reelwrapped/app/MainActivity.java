@@ -197,11 +197,22 @@ public class MainActivity extends Activity {
         });
 
         mainWebView.loadUrl(APP_ORIGIN + "/index.html");
-        checkForAppUpdate();
+    }
+
+    private long lastUpdateCheckMs = 0L;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        long now = System.currentTimeMillis();
+        if (lastUpdateCheckMs == 0L || now - lastUpdateCheckMs > 5 * 60 * 1000L) {
+            checkForAppUpdate();
+        }
     }
 
     // Single editable update source: update.json in the GitHub repo.
     private void checkForAppUpdate() {
+        lastUpdateCheckMs = System.currentTimeMillis();
         new Thread(() -> {
             try {
                 HttpURLConnection conn = (HttpURLConnection) new URL(
@@ -215,7 +226,7 @@ public class MainActivity extends Activity {
                 int remoteCode = json.optInt("versionCode", 0);
                 String apkUrl = json.optString("apkUrl", "");
                 String versionName = json.optString("versionName", "");
-                String message = json.optString("message", "Please update to the new version.");
+                String message = json.optString("message", "Please update to the new version of InstaOne.");
                 int localCode = getPackageManager()
                         .getPackageInfo(getPackageName(), 0).versionCode;
                 if (remoteCode <= localCode || apkUrl.isEmpty()) return;
@@ -224,7 +235,7 @@ public class MainActivity extends Activity {
                     if (isFinishing()) return;
                     updateBubble.setVisibility(View.VISIBLE);
                     new AlertDialog.Builder(MainActivity.this)
-                            .setTitle("Update available")
+                            .setTitle("InstaOne update available")
                             .setMessage(message + "\n\nNew version: " + versionName)
                             .setPositiveButton("Update", (d, w) -> openUrl(apkUrl))
                             .setNegativeButton("Later", null)
@@ -769,9 +780,9 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void startFeedScan() {
-            Log.i(TAG, "JS requested feed scan");
-            runOnUiThread(() -> openFeedScanDialog());
+        public void startFeedScan(int targetCount) {
+            Log.i(TAG, "JS requested feed scan target=" + targetCount);
+            runOnUiThread(() -> openFeedScanDialog(targetCount));
         }
 
         @JavascriptInterface
@@ -1016,7 +1027,7 @@ public class MainActivity extends Activity {
                     ContentValues values = new ContentValues();
                     values.put(MediaStore.Images.Media.DISPLAY_NAME, safeName);
                     values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
-                    values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/ReelWrapped");
+                    values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/InstaOne");
                     ContentResolver resolver = getContentResolver();
                     Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
                     if (uri == null) return false;
@@ -1025,14 +1036,14 @@ public class MainActivity extends Activity {
                         out.write(bytes);
                     }
                 } else {
-                    File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "ReelWrapped");
+                    File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "InstaOne");
                     if (!dir.exists()) dir.mkdirs();
                     File outFile = new File(dir, safeName);
                     try (FileOutputStream out = new FileOutputStream(outFile)) {
                         out.write(bytes);
                     }
                 }
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Saved PNG to Pictures/ReelWrapped", Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Saved PNG to Pictures/InstaOne", Toast.LENGTH_SHORT).show());
                 return true;
             } catch (Exception e) {
                 return false;
@@ -1420,7 +1431,8 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void openFeedScanDialog() {
+    private void openFeedScanDialog(int requestedCount) {
+        final int targetCount = Math.max(50, Math.min(200, requestedCount));
         if (feedWebView != null) return;
         if (mainWebView == null || !(mainWebView.getParent() instanceof ViewGroup)) {
             deliverFeedScan("{\"status\":\"error\",\"message\":\"Feed scanner unavailable.\"}");
@@ -1449,7 +1461,7 @@ public class MainActivity extends Activity {
         feedHandler = handler;
         final AtomicBoolean settled = new AtomicBoolean(false);
         final AtomicBoolean loopStarted = new AtomicBoolean(false);
-        final int maxScrolls = 16;
+        final int maxScrolls = Math.max(28, Math.min(70, targetCount / 4 + 12));
 
         final Runnable poll = new Runnable() {
             @Override
@@ -1467,7 +1479,7 @@ public class MainActivity extends Activity {
                             }
                             if (count < 0) return;
                             webView.evaluateJavascript(
-                                    "(function(){ if(!window.__rwFeed) return; if (window.__rwFeed.loginRequired) { window.RWFeed.finish(JSON.stringify({status:'login_required'})); return; } if (window.__rwFeed.items.length >= 20 || window.__rwFeed.scrolls >= " + maxScrolls + ") { window.RWFeed.finish(JSON.stringify({status:'ok', items: window.__rwFeed.items, scrolls: window.__rwFeed.scrolls, tookMs: Date.now() - window.__rwFeed.startedAt})); } })()",
+                                    "(function(){ if(!window.__rwFeed) return; if (window.__rwFeed.loginRequired) { window.RWFeed.finish(JSON.stringify({status:'login_required'})); return; } if (window.__rwFeed.items.length >= " + targetCount + " || window.__rwFeed.scrolls >= " + maxScrolls + ") { window.RWFeed.finish(JSON.stringify({status:'ok', items: window.__rwFeed.items, scrolls: window.__rwFeed.scrolls, tookMs: Date.now() - window.__rwFeed.startedAt})); } })()",
                                     null
                             );
                         }
@@ -1512,7 +1524,7 @@ public class MainActivity extends Activity {
             }
         }));
 
-        handler.postDelayed(timeout, 45000);
+        handler.postDelayed(timeout, 45000L + targetCount * 900L);
         webView.loadUrl("https://www.instagram.com/reels/");
     }
 

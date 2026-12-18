@@ -1,34 +1,31 @@
 import { useRef, useState } from 'react';
-import { BarChart3, Eye, FileJson, Image as ImageIcon, KeyRound, Play, Upload } from 'lucide-react';
+import { BarChart3, Eye, FileJson, Image as ImageIcon, ShieldCheck, Upload } from 'lucide-react';
 import { InstagramLoginForm, type InstagramAuthSuccessPayload } from './InstagramLoginForm';
+import { Logo } from './Logo';
+import { DiscordLink } from './DiscordLink';
+import { GitHubMark, SiteFooter } from './SiteFooter';
+import { APP_NAME, GITHUB_URL } from '../version';
 
 interface WelcomeViewProps {
-  onLoadDemo: () => void;
-  onImportJsonFiles: (files: FileList, viewerName: string) => Promise<void>;
-  onConnectSession: (sessionCookie: string) => Promise<void>;
+  onImportZipFile: (files: FileList) => Promise<void>;
   onInstagramLoginSuccess: (payload: InstagramAuthSuccessPayload) => Promise<void>;
   isBusy: boolean;
   errorMessage: string | null;
 }
 
 export function WelcomeView({
-  onLoadDemo,
-  onImportJsonFiles,
-  onConnectSession,
+  onImportZipFile,
   onInstagramLoginSuccess,
   isBusy,
   errorMessage,
 }: WelcomeViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [viewerName, setViewerName] = useState('');
-  const [sessionCookie, setSessionCookie] = useState('');
-  const [connectTab, setConnectTab] = useState<'login' | 'cookie'>('login');
   const [isDragging, setIsDragging] = useState(false);
 
   const handleFilesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      await onImportJsonFiles(files, viewerName);
+      await onImportZipFile(files);
       e.target.value = '';
     }
   };
@@ -51,14 +48,8 @@ export function WelcomeView({
     setIsDragging(false);
     const files = e.dataTransfer.files;
     if (files && files.length > 0) {
-      await onImportJsonFiles(files, viewerName);
+      await onImportZipFile(files);
     }
-  };
-
-  const handleSessionSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!sessionCookie.trim()) return;
-    await onConnectSession(sessionCookie);
   };
 
   return (
@@ -66,16 +57,45 @@ export function WelcomeView({
       {/* Hero section */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-7 space-y-5">
+          <div className="flex items-center gap-2.5">
+            <Logo className="w-10 h-10" />
+            <span className="text-lg font-display font-extrabold tracking-tight text-slate-900">
+              {APP_NAME}
+            </span>
+          </div>
           <p className="text-xs font-medium text-rose-600 tracking-wide">
-            Local-first Instagram DM analytics
+            Local-first Instagram DM analytics · Join the community on Discord
           </p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <DiscordLink variant="pill" />
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold px-4 py-2.5 transition-all active:scale-[0.98] cursor-pointer"
+            >
+              <GitHubMark className="w-4 h-4" />
+              <span>Support on GitHub</span>
+            </a>
+          </div>
           <h1 className="text-3xl sm:text-5xl font-display font-extrabold tracking-tight text-slate-900 leading-[1.1] text-balance">
             See who actually runs your Instagram Reels inbox.
           </h1>
           <p className="text-base text-slate-600 leading-relaxed max-w-xl">
-            Sign in with Instagram or import your official JSON export (<code className="font-mono text-sm text-slate-800">message_1.json</code>,{' '}
-            <code className="font-mono text-sm text-slate-800">message_2.json</code>, and more). Multi-part threads merge automatically, UTF-8 mojibake emojis decode cleanly, and everything stays in local IndexedDB.
+            Sign in with Instagram inside the app, or import your official Instagram export ZIP. Every conversation is read on this device: multi-part threads merge automatically, reactions are counted, and everything stays in local storage.
           </p>
+
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2">
+            <div className="flex items-center gap-2 text-sm font-display font-bold text-emerald-900">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>Your data does not leave your phone</span>
+            </div>
+            <ul className="text-xs text-emerald-900/90 leading-relaxed space-y-1 list-disc pl-4">
+              <li>Chats, likes and reactions stay on this device in local storage. Nothing is uploaded or shared.</li>
+              <li>No encryption is needed for local data: there is no server copy to protect because nothing leaves the device.</li>
+              <li>Only outside services: GitHub for app updates and releases, and Instagram only when you choose to sign in inside the app.</li>
+            </ul>
+          </div>
 
           <div
             onDragOver={handleDragOver}
@@ -90,10 +110,12 @@ export function WelcomeView({
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="space-y-1 text-center sm:text-left">
                 <div className="text-sm font-semibold text-slate-800">
-                  {isDragging ? 'Drop Instagram export files here' : 'Drop your Instagram .ZIP or .JSON files here'}
+                  {isDragging ? 'Drop your Instagram export ZIP here' : 'Drop your Instagram export .ZIP here'}
                 </div>
                 <div className="text-xs text-slate-500">
-                  Directly parses Meta export zip files or individual <code className="font-mono">message_*.json</code> files on-device.
+                  {isBusy
+                    ? 'Large exports can take 1–2 minutes on a phone. Keep the app open and wait for the import to finish for the most accurate result.'
+                    : 'From Instagram: Settings → Your activity → Download your information → Export to device, then upload the ZIP here. HTML and JSON exports both work.'}
                 </div>
               </div>
 
@@ -105,17 +127,7 @@ export function WelcomeView({
                   className="px-4 py-2.5 rounded-xl brand-gradient text-white font-semibold text-xs shadow-xs hover:opacity-95 active:scale-[0.99] transition-all inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 whitespace-nowrap"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  <span>Choose ZIP or JSON</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={onLoadDemo}
-                  className="px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-800 font-semibold text-xs hover:bg-slate-50 active:scale-[0.99] transition-all inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
-                >
-                  <Play className="w-3.5 h-3.5 text-rose-600" />
-                  <span>Explore Demo</span>
+                  <span>Choose export ZIP</span>
                 </button>
               </div>
             </div>
@@ -124,100 +136,16 @@ export function WelcomeView({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".json,application/json,.zip,application/zip"
-            multiple
+            accept=".zip,application/zip,application/x-zip-compressed"
             onChange={handleFilesChange}
             className="hidden"
-            aria-label="Select Instagram JSON or ZIP export files"
+            aria-label="Select Instagram export ZIP file"
           />
         </div>
 
-        {/* Right: Instagram Login & Session / Import Options */}
+        {/* Right: Instagram Login */}
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
-            <button
-              type="button"
-              onClick={() => setConnectTab('login')}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                connectTab === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Instagram Login
-            </button>
-            <button
-              type="button"
-              onClick={() => setConnectTab('cookie')}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                connectTab === 'cookie' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Cookie &amp; JSON Options
-            </button>
-          </div>
-
-          {connectTab === 'login' ? (
-            <InstagramLoginForm
-              onSuccess={onInstagramLoginSuccess}
-              onUseCookieFallback={() => setConnectTab('cookie')}
-            />
-          ) : (
-            <div className="space-y-5">
-              <div className="space-y-2">
-                <label htmlFor="viewer-name-input" className="block text-xs font-semibold text-slate-700">
-                  Your Instagram display name (optional)
-                </label>
-                <input
-                  id="viewer-name-input"
-                  type="text"
-                  value={viewerName}
-                  onChange={(e) => setViewerName(e.target.value)}
-                  placeholder="Auto-detected across multi-file threads"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"
-                />
-                <p className="text-xs text-slate-500">
-                  Only needed when importing a single 1-on-1 JSON file where your name isn&apos;t &ldquo;You&rdquo;.
-                </p>
-              </div>
-
-              <form onSubmit={handleSessionSubmit} className="pt-4 border-t border-slate-200 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-                  <KeyRound className="w-4 h-4 text-slate-500" />
-                  <label htmlFor="sessionid-input">Connect via sessionid cookie</label>
-                </div>
-
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1.5">
-                  <div className="font-semibold text-slate-800">How to get your sessionid in 10 seconds:</div>
-                  <ol className="list-decimal list-inside text-[11px] space-y-1 leading-relaxed text-slate-600">
-                    <li>Open <strong>instagram.com</strong> in your browser where you are already signed in.</li>
-                    <li>Press <kbd className="font-mono bg-white px-1.5 py-0.5 border border-slate-300 rounded text-[10px]">F12</kbd> &rarr; open <strong>Application</strong> (or <strong>Storage</strong>) &rarr; <strong>Cookies</strong> &rarr; <code className="font-mono text-[10px]">instagram.com</code>.</li>
-                    <li>Double-click the <strong>sessionid</strong> cookie value, copy it, and paste it below.</li>
-                  </ol>
-                  <p className="text-[11px] text-emerald-700 font-medium pt-0.5">
-                    ✓ Bypasses passwords, SMS, 2FA, and checkpoint blocks completely.
-                  </p>
-                </div>
-
-                <input
-                  id="sessionid-input"
-                  type="password"
-                  value={sessionCookie}
-                  onChange={(e) => setSessionCookie(e.target.value)}
-                  placeholder="Paste sessionid cookie value (e.g. 123456789%3A...)"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"
-                />
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Read-only <code className="font-mono">GET</code> requests through the local proxy. Kept in session memory only and never saved to disk.
-                </p>
-                <button
-                  type="submit"
-                  disabled={isBusy || !sessionCookie.trim()}
-                  className="w-full py-2.5 px-4 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 disabled:opacity-50 cursor-pointer transition-colors"
-                >
-                  {isBusy ? 'Scanning Inbox...' : 'Scan Live Inbox'}
-                </button>
-              </form>
-            </div>
-          )}
+          <InstagramLoginForm onSuccess={onInstagramLoginSuccess} />
 
           {errorMessage && (
             <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs leading-relaxed">
@@ -232,10 +160,11 @@ export function WelcomeView({
         <div className="space-y-1.5">
           <h3 className="flex items-center gap-2 text-slate-900 font-display font-bold text-sm">
             <FileJson className="w-4 h-4 text-rose-600 shrink-0" />
-            <span>Multi-File Thread Merge</span>
+            <span>Full Export ZIP Read</span>
           </h3>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Combines <code className="font-mono text-xs">message_1.json</code> through <code className="font-mono text-xs">message_N.json</code> without duplicate counts.
+            Reads HTML and JSON chat exports, merges split threads, drops duplicates and skips photos and videos
+            before unpacking so the ZIP opens fast on a phone.
           </p>
         </div>
         <div className="space-y-1.5">
@@ -266,6 +195,7 @@ export function WelcomeView({
           </p>
         </div>
       </section>
+      <SiteFooter />
     </div>
   );
 }

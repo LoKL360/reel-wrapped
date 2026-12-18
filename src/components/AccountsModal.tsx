@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Download, LogIn, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, Download, LogIn, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 import type { AccountVault } from '../types/reel';
 import { formatNum } from '../lib/telemetry';
 import { InstagramLoginForm, type InstagramAuthSuccessPayload } from './InstagramLoginForm';
+import { DiscordLink } from './DiscordLink';
+import { GitHubMark } from './SiteFooter';
+import { APP_NAME, GITHUB_URL } from '../version';
 
 interface AccountsModalProps {
   isOpen: boolean;
@@ -16,6 +19,10 @@ interface AccountsModalProps {
   onInstagramLoginSuccess: (payload: InstagramAuthSuccessPayload) => Promise<void>;
   /** Open straight on the sign-in step (used by the session-expired prompt). */
   startInLogin?: boolean;
+  appVersion: string;
+  isCheckingUpdate: boolean;
+  updateStatus: string | null;
+  onCheckUpdate: () => void;
   onClose: () => void;
 }
 
@@ -30,6 +37,10 @@ export function AccountsModal({
   onTriggerImport,
   onInstagramLoginSuccess,
   startInLogin = false,
+  appVersion,
+  isCheckingUpdate,
+  updateStatus,
+  onCheckUpdate,
   onClose,
 }: AccountsModalProps) {
   const [showLogin, setShowLogin] = useState(false);
@@ -45,9 +56,9 @@ export function AccountsModal({
       role="dialog"
       aria-modal="true"
       aria-label="Local Vault & Accounts"
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="anim-fade fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
     >
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 space-y-5 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div className="anim-pop w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 space-y-5 shadow-xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3 border-b border-slate-200">
           <div>
             <h2 className="text-base font-display font-bold text-slate-900">
@@ -80,11 +91,6 @@ export function AccountsModal({
                 await onInstagramLoginSuccess(payload);
                 setShowLogin(false);
                 onClose();
-              }}
-              onUseCookieFallback={() => {
-                setShowLogin(false);
-                onClose();
-                onTriggerImport();
               }}
             />
             <button
@@ -166,7 +172,7 @@ export function AccountsModal({
                   className="py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  <span>Import JSON / ZIP</span>
+                  <span>Import export ZIP</span>
                 </button>
 
                 <button
@@ -187,11 +193,48 @@ export function AccountsModal({
                 await onPurgeAll();
                 onClose();
               }}
-              className="w-full py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Purge All IndexedDB Vaults &amp; Reset</span>
             </button>
+
+            {/* About: version, update check and the community link */}
+            <div className="space-y-2.5 pt-3 border-t border-slate-200">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px] font-mono text-slate-500">
+                  {APP_NAME} v{appVersion}
+                </span>
+                <button
+                  type="button"
+                  disabled={isCheckingUpdate}
+                  onClick={onCheckUpdate}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer transition-all active:scale-[0.98]"
+                >
+                  <RefreshCw className={`w-3 h-3 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+                  <span>{isCheckingUpdate ? 'Checking...' : 'Check for updates'}</span>
+                </button>
+              </div>
+              {updateStatus && (
+                <p className="text-[11px] text-slate-600 text-right">{updateStatus}</p>
+              )}
+              <div className="grid grid-cols-2 gap-2.5">
+                <DiscordLink variant="pill" className="w-full" />
+                <a
+                  href={GITHUB_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold px-4 py-2.5 transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <GitHubMark className="w-4 h-4" />
+                  <span>GitHub</span>
+                </a>
+              </div>
+              <p className="text-[10px] text-slate-400 leading-relaxed text-center">
+                Your data stays on this device. Nothing is uploaded or shared. The only outside request is GitHub
+                (update check) and, when you choose to sign in, Instagram inside the app.
+              </p>
+            </div>
           </>
         )}
       </div>

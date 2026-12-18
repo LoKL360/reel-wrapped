@@ -25,7 +25,6 @@ export interface InstagramAuthSuccessPayload {
 
 interface InstagramLoginFormProps {
   onSuccess: (payload: InstagramAuthSuccessPayload) => Promise<void> | void;
-  onUseCookieFallback?: () => void;
   compact?: boolean;
 }
 
@@ -62,7 +61,6 @@ type LoginStep =
 
 export function InstagramLoginForm({
   onSuccess,
-  onUseCookieFallback,
   compact = false,
 }: InstagramLoginFormProps) {
   const [username, setUsername] = useState('');
@@ -548,15 +546,6 @@ export function InstagramLoginForm({
                     Use username &amp; password form
                   </button>
                 )}
-                {onUseCookieFallback && (
-                  <button
-                    type="button"
-                    onClick={onUseCookieFallback}
-                    className="hover:text-slate-800 underline cursor-pointer"
-                  >
-                    Or paste sessionid cookie
-                  </button>
-                )}
               </div>
             </>
           )}
@@ -723,18 +712,6 @@ export function InstagramLoginForm({
               <li><strong>Instagram Mobile App:</strong> Open Instagram on your phone &mdash; you may see a popup asking &ldquo;Was this you?&rdquo; Tap <em>&ldquo;This Was Me&rdquo;</em>.</li>
               <li><strong>WhatsApp:</strong> Check your WhatsApp messages from &ldquo;Instagram&rdquo;.</li>
             </ul>
-            {onUseCookieFallback && (
-              <div className="pt-1.5 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={onUseCookieFallback}
-                  className="font-semibold text-rose-600 hover:text-rose-700 underline cursor-pointer inline-flex items-center gap-1"
-                >
-                  <KeyRound className="w-3 h-3" />
-                  <span>Bypass 2FA: Connect with sessionid cookie in 10s</span>
-                </button>
-              </div>
-            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -798,7 +775,7 @@ export function InstagramLoginForm({
               )}
             </div>
             <p className="text-[11px] text-amber-700 leading-relaxed">
-              Note: If Meta restricts sending SMS/Email codes to this connection, open the Instagram mobile app on your phone and tap &ldquo;This Was Me&rdquo;, or use the sessionid cookie login below.
+              Note: If Meta restricts sending SMS/Email codes to this connection, open the Instagram mobile app on your phone and tap &ldquo;This Was Me&rdquo;.
             </p>
           </div>
 
@@ -822,20 +799,8 @@ export function InstagramLoginForm({
             <ul className="text-[11px] text-slate-600 list-disc list-inside space-y-1 leading-relaxed">
               <li><strong>Open Instagram App:</strong> Open Instagram on your phone &mdash; you will likely see a prompt asking &ldquo;Did you just log in?&rdquo; Tap <em>&ldquo;This Was Me&rdquo;</em>.</li>
               <li><strong>Check Spam / Junk Folder:</strong> If Email was selected, check your email spam/junk folder for Instagram security emails.</li>
-              <li><strong>Meta Anti-Bot Block:</strong> Meta frequently blocks SMS delivery to desktop web scripts. Use the sessionid cookie below to bypass this.</li>
+              <li><strong>Meta Anti-Bot Block:</strong> Meta can block SMS delivery for some connections. Try again from the Instagram mobile app or request an Email code.</li>
             </ul>
-            {onUseCookieFallback && (
-              <div className="pt-1.5 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={onUseCookieFallback}
-                  className="font-semibold text-rose-600 hover:text-rose-700 underline cursor-pointer inline-flex items-center gap-1"
-                >
-                  <KeyRound className="w-3 h-3" />
-                  <span>Bypass Checkpoint: Connect with sessionid cookie in 10s</span>
-                </button>
-              </div>
-            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -865,20 +830,8 @@ export function InstagramLoginForm({
       )}
 
       {errorMsg && (
-        <div role="alert" className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs leading-relaxed space-y-2">
+        <div role="alert" className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs leading-relaxed">
           <p>{errorMsg}</p>
-          {onUseCookieFallback && (
-            <div className="pt-2 border-t border-rose-200/60">
-              <button
-                type="button"
-                onClick={onUseCookieFallback}
-                className="inline-flex items-center gap-1.5 font-semibold text-rose-900 hover:text-rose-950 underline cursor-pointer"
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                <span>Switch to sessionid cookie login (Bypasses 2FA &amp; SMS)</span>
-              </button>
-            </div>
-          )}
         </div>
       )}
     </div>

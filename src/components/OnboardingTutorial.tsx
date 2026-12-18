@@ -30,7 +30,7 @@ const STEPS: TutorialStep[] = [
   {
     target: '[data-tour="scan"]',
     title: 'Reels load themselves',
-    body: 'Once you are signed in, Reel Wrapped keeps scanning in the background: new reels are picked up automatically and every total climbs on its own. You do not have to sit and tap.',
+    body: 'Once you are signed in, InstaOne keeps scanning in the background: new reels are picked up automatically and every total climbs on its own. You do not have to sit and tap.',
     note: 'If the counter ever stalls, tap “Scan more reels” a few more times — each tap digs deeper into your history so you get your full data.',
   },
   {

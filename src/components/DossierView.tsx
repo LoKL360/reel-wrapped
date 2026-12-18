@@ -10,8 +10,9 @@ import {
   Users,
 } from 'lucide-react';
 import type { AiDossierAnalysis, FriendDossier } from '../types/reel';
-import { formatHourLabel, formatNum } from '../lib/telemetry';
+import { formatHourLabel, formatNum, formatReactionTime } from '../lib/telemetry';
 import { Avatar } from './Avatar';
+import { AnimatedNumber } from './AnimatedNumber';
 import { isAndroidApp } from '../lib/androidBridge';
 import { generateLocalAiRoast } from '../lib/aiRoast';
 
@@ -346,7 +347,7 @@ export function DossierView({
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-lg font-mono font-bold text-slate-900 tabular-nums">
-                  {formatNum(selectedFriend.totalReels)}
+                  <AnimatedNumber value={selectedFriend.totalReels} />
                 </span>
                 <span className="text-[11px] text-slate-500">reels</span>
               </div>
@@ -389,13 +390,19 @@ export function DossierView({
               </div>
             </div>
             <div>
-              <div className="text-xs text-slate-500">Post Likes / Comments</div>
+              <div className="text-xs text-slate-500">Fastest reel reply</div>
               <div className="text-base font-mono font-bold text-slate-900 mt-0.5 tabular-nums">
-                {selectedFriend.totalReelLikes !== null
-                  ? `${formatNum(selectedFriend.totalReelLikes)} likes`
-                  : 'Not in DM export'}
+                {formatReactionTime(selectedFriend.fastestReelReplySeconds)}
               </div>
             </div>
+            {typeof selectedFriend.fastestReelReactionSeconds === 'number' && (
+              <div>
+                <div className="text-xs text-slate-500">Fastest reaction on your Reel</div>
+                <div className="text-base font-mono font-bold text-slate-900 mt-0.5 tabular-nums">
+                  {formatReactionTime(selectedFriend.fastestReelReactionSeconds)}
+                </div>
+              </div>
+            )}
           </div>
         </section>
 

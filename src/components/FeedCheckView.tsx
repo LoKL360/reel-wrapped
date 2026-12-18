@@ -17,7 +17,7 @@ interface FeedCheckViewProps {
   isScanning: boolean;
   error: string | null;
   canScan: boolean;
-  onScan: () => void;
+  onScan: (targetCount: number) => void;
   commentRecord: CommentCheckRecord | null;
   isScanningComments: boolean;
   commentError: string | null;
@@ -27,6 +27,9 @@ interface FeedCheckViewProps {
 
 /** Rose ramp keeps one accent for the tab instead of four competing colours. */
 const BAR_TONES = ['bg-rose-600', 'bg-rose-500', 'bg-rose-400', 'bg-rose-300'];
+
+/** Reel counts the user can pick before a feed check. */
+const COUNT_OPTIONS = [50, 100, 150];
 
 const TONE_DOT: Record<'good' | 'warn' | 'neutral', string> = {
   good: 'bg-emerald-500',
@@ -98,6 +101,7 @@ export function FeedCheckView({
   onScanComments,
 }: FeedCheckViewProps) {
   const [showBreakdown, setShowBreakdown] = useState(false);
+  const [targetCount, setTargetCount] = useState(50);
   const score = record?.score || null;
   const posts = record?.posts || [];
   const scannedAt = record?.scannedAt ? new Date(record.scannedAt) : null;
@@ -132,7 +136,7 @@ export function FeedCheckView({
           <button
             type="button"
             disabled={isScanning || !canScan}
-            onClick={onScan}
+            onClick={() => onScan(targetCount)}
             className="shrink-0 px-3.5 py-2 rounded-xl brand-gradient text-white text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
           >
             {isScanning ? (
@@ -140,8 +144,30 @@ export function FeedCheckView({
             ) : (
               <Rss className="w-3.5 h-3.5" />
             )}
-            <span>{isScanning ? 'Reading…' : score ? 'Re-scan' : 'Scan feed'}</span>
+            <span>{isScanning ? 'Reading…' : score ? `Re-scan ${targetCount}` : `Scan ${targetCount} reels`}</span>
           </button>
+        </div>
+
+        {/* Let the user choose how many reels to check. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold text-slate-600">How many reels to check?</span>
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
+            {COUNT_OPTIONS.map((count) => (
+              <button
+                key={count}
+                type="button"
+                disabled={isScanning}
+                onClick={() => setTargetCount(count)}
+                className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-50 ${
+                  targetCount === count
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {count} reels
+              </button>
+            ))}
+          </div>
         </div>
 
         {!canScan && (
@@ -163,7 +189,7 @@ export function FeedCheckView({
         {isScanning && (
           <p className="flex items-center gap-2 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
             <RefreshCw className="w-3.5 h-3.5 animate-spin text-rose-600" />
-            <span>Reading your Reels feed privately in the background…</span>
+            <span>Reading up to {targetCount} reels from your Reels feed privately in the background…</span>
           </p>
         )}
 
@@ -184,17 +210,27 @@ export function FeedCheckView({
                   {score.confidence} confidence
                 </span>
                 <span className="text-[10px] text-slate-500 font-mono">
-                  {score.sampleSize} posts · {score.uniqueAuthors} creators
+                  Checked {score.sampleSize}
+                  {record?.requestedCount && record.requestedCount > score.sampleSize
+                    ? ` of ${record.requestedCount}`
+                    : ''}{' '}
+                  reels · {score.uniqueAuthors} creators
                   {record?.tookMs ? ` · ${Math.round(record.tookMs / 1000)}s` : ''}
                 </span>
               </div>
               <p className="text-xs text-slate-700 leading-snug">
+                <span className="font-semibold text-slate-900">Verdict: </span>
                 {score.overall >= 80
                   ? 'Healthy and varied — the algorithm is showing range, not one loop.'
                   : score.overall >= 60
                     ? 'Decent mix with a few soft spots. Worth a monthly check.'
                     : 'Leaning on a narrow set of accounts. The fixes below change it fast.'}
               </p>
+              {record?.requestedCount && record.requestedCount > score.sampleSize && (
+                <p className="text-[10px] text-amber-700 leading-snug">
+                  Your Reels feed ran out after {score.sampleSize} reels, so the verdict uses what was available.
+                </p>
+              )}
               {scannedAt && (
                 <p className="text-[10px] text-slate-400">
                   {scannedAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
@@ -206,7 +242,7 @@ export function FeedCheckView({
         ) : (
           !isScanning && (
             <p className="text-[11px] text-slate-500">
-              Tap “Scan feed”. The app scrolls a few screens and reads the posts it passes.
+              Pick how many reels to check, then tap the scan button. The app reads that many reels from your feed and gives a verdict.
             </p>
           )
         )}

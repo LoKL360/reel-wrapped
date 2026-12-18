@@ -9,7 +9,7 @@ export type FeedScanResult =
   | { ok: false; message: string; loginRequired?: boolean };
 
 interface FeedScanBridge {
-  startFeedScan?: () => void;
+  startFeedScan?: (targetCount?: number) => void;
   getSavedInstagramCookies?: () => string;
   fetchInstagramGraphQLAsync?: (...args: any[]) => void;
 }
@@ -43,12 +43,15 @@ function sanitizePosts(raw: unknown): FeedPost[] {
       code: String((item as any).code || '').slice(0, 40),
       sponsored: Boolean((item as any).sponsored),
     });
-    if (posts.length >= 200) break;
+    if (posts.length >= 300) break;
   }
   return posts;
 }
 
-async function fetchReelsViaGraphQL(cookieHeader: string): Promise<{
+async function fetchReelsViaGraphQL(
+  cookieHeader: string,
+  targetCount: number
+): Promise<{
   posts: FeedPost[];
   scrolls: number;
 } | null> {
@@ -58,8 +61,10 @@ async function fetchReelsViaGraphQL(cookieHeader: string): Promise<{
   const seenIds: string[] = [];
   let cursor: string | null = null;
   let pages = 0;
+  const maxPages = Math.min(90, Math.ceil(targetCount / 4) + 14);
+  const deadline = Date.now() + 45_000 + targetCount * 1_000;
 
-  while (posts.length < 18 && pages < 10) {
+  while (posts.length < targetCount && pages < maxPages && Date.now() < deadline) {
     pages += 1;
     const res = await callGraphQLAsync(
       CLIPS_OPERATION,
@@ -120,7 +125,7 @@ async function fetchReelsViaGraphQL(cookieHeader: string): Promise<{
     cursor = nextCursor;
   }
 
-  return posts.length > 0 ? { posts: posts.slice(0, 40), scrolls: pages } : null;
+  return posts.length > 0 ? { posts: posts.slice(0, targetCount), scrolls: pages } : null;
 }
 
 /**
@@ -129,13 +134,15 @@ async function fetchReelsViaGraphQL(cookieHeader: string): Promise<{
  */
 export async function androidScanFeed(
   cookieHeader: string = '',
-  timeoutMs: number = 60_000
+  timeoutMs: number = 60_000,
+  targetCount: number = 50
 ): Promise<FeedScanResult> {
+  const target = Math.max(50, Math.min(300, Math.floor(Number(targetCount) || 50)));
   const bridge = (window as any).AndroidReelWrapped as FeedScanBridge | undefined;
   if (!bridge?.fetchInstagramGraphQLAsync && !bridge?.startFeedScan) {
     return {
       ok: false,
-      message: 'Feed check runs in the Android app. Open Reel Wrapped on your phone to scan your feed.',
+      message: 'Feed check runs in the Android app. Open InstaOne on your phone to scan your feed.',
     };
   }
   if (feedScanInFlight) {
@@ -148,7 +155,7 @@ export async function androidScanFeed(
     const resolvedCookie =
       cookieHeader || String(bridge.getSavedInstagramCookies?.() || '').trim();
     if (resolvedCookie && bridge.fetchInstagramGraphQLAsync) {
-      const gql = await fetchReelsViaGraphQL(resolvedCookie);
+      const gql = await fetchReelsViaGraphQL(resolvedCookie, target);
       if (gql && gql.posts.length >= 4) {
         feedScanInFlight = false;
         return {
@@ -243,7 +250,7 @@ export async function androidScanFeed(
     };
 
     try {
-      startScan.call(bridge);
+      startScan.call(bridge, target);
     } catch (err: any) {
       finish({ ok: false, message: err?.message || 'Could not open the feed scanner.' });
     }
